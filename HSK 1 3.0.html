@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>HSK一级·识字闯关 | 开始/结束 + 自由切换计时修正</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1e5a8a 0%, #0e3a5a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Noto Sans CJK SC', Roboto, '微软雅黑', sans-serif;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .game-container {
+            max-width: 1300px;
+            width: 100%;
+            background: rgba(255,248,225,0.95);
+            border-radius: 64px 48px 64px 48px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.3), inset 0 1px 2px rgba(255,255,255,0.5);
+            overflow: hidden;
+            backdrop-filter: blur(2px);
+        }
+
+        .game-header {
+            background: #ffcf4a;
+            padding: 15px 20px;
+            border-bottom: 5px solid #f0a500;
+            color: #3b2a1f;
+            font-weight: bold;
+        }
+
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .info-panel {
+            display: flex;
+            gap: 20px;
+            background: #fff2db;
+            padding: 6px 16px;
+            border-radius: 40px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1), 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .info-item {
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        .info-item span {
+            color: #d45a00;
+            font-weight: 800;
+            font-size: 1.4rem;
+            margin-left: 6px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .nav-btn {
+            background: #3b2a1f;
+            border: none;
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            padding: 6px 18px;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.1s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .nav-btn.active {
+            background: #d45a00;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.3);
+        }
+        .nav-btn:active {
+            transform: scale(0.96);
+        }
+
+        .center-start {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 8px 0;
+        }
+        .start-btn, .end-btn {
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 8px 28px;
+            border-radius: 48px;
+            cursor: pointer;
+            transition: 0.07s linear;
+            min-width: 130px;
+        }
+        .start-btn {
+            background: #2e7d32;
+            box-shadow: 0 4px 0 #1b5e20;
+        }
+        .start-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #1b5e20;
+        }
+        .start-btn.disabled {
+            opacity: 0.6;
+            transform: none;
+            pointer-events: none;
+        }
+        .end-btn {
+            background: #b33;
+            box-shadow: 0 4px 0 #6a1a1a;
+        }
+        .end-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #6a1a1a;
+        }
+        .pause-btn {
+            background: #ff8c42;
+            border: none;
+            color: white;
+            font-size: 1.1rem;
+            font-weight: bold;
+            padding: 6px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: 0.07s;
+        }
+        .pause-btn:active {
+            transform: scale(0.96);
+        }
+        .right-control {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .level-view {
+            padding: 30px 20px 40px;
+            min-height: 550px;
+        }
+
+        /* 第一关卡片 */
+        .cards-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 16px;
+            margin: 30px 0 20px;
+        }
+
+        .card {
+            background: #feffd2;
+            width: 100px;
+            height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            border-radius: 24px;
+            box-shadow: 0 10px 0 #bbaa7a;
+            cursor: pointer;
+            transition: 0.1s linear;
+            text-align: center;
+            color: #2e3820;
+            border: 2px solid #fbd26a;
+        }
+
+        .card.pinyin {
+            font-size: 1.2rem;
+            font-family: monospace;
+            background: #e8f0fe;
+        }
+
+        .card.eliminated {
+            visibility: hidden;
+            pointer-events: none;
+            box-shadow: none;
+            opacity: 0;
+            transform: scale(0.8);
+        }
+
+        .card.selected {
+            background: #ffb347;
+            color: white;
+            transform: scale(0.98);
+            box-shadow: 0 4px 0 #bb7a2e;
+        }
+
+        .shake {
+            animation: shakeBox 0.3s ease-in-out 0s 2;
+            background-color: #ffaaaa !important;
+        }
+        @keyframes shakeBox {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* 第二关 */
+        .split-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 40px;
+            margin: 30px 0;
+        }
+        .radical-box {
+            background: #ffedd5;
+            padding: 35px 25px;
+            border-radius: 50px;
+            min-width: 320px;
+            text-align: center;
+            font-size: 1.7rem;
+            font-weight: bold;
+            font-family: monospace;
+            letter-spacing: 2px;
+            box-shadow: inset 0 0 0 3px white, 0 12px 18px rgba(0,0,0,0.1);
+        }
+        .input-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        .input-area input {
+            font-size: 1.8rem;
+            padding: 12px 20px;
+            width: 220px;
+            text-align: center;
+            border-radius: 56px;
+            border: 3px solid #ffb347;
+            outline: none;
+            font-weight: bold;
+        }
+        .check-btn {
+            background: #ff8c42;
+            border: none;
+            font-size: 1.2rem;
+            padding: 8px 28px;
+            border-radius: 40px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+        }
+        .progress-tip {
+            font-size: 1.2rem;
+            background: #3a6b4b;
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 50px;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        /* 第三关 */
+        .word-bank {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            background: #f7e5c2;
+            padding: 20px;
+            border-radius: 48px;
+            margin-bottom: 20px;
+            min-height: 130px;
+        }
+        .char-card {
+            background: #f5bc70;
+            color: #2c2b26;
+            font-size: 2rem;
+            font-weight: bold;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 30px;
+            box-shadow: 0 5px 0 #a45d2e;
+            cursor: pointer;
+            transition: 0.05s linear;
+        }
+        .char-card:active { transform: translateY(2px); }
+        .build-area {
+            background: #d9c8a7;
+            border-radius: 48px;
+            padding: 20px;
+            margin: 15px 0;
+            min-height: 100px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+        .slot-word {
+            background: #fff0cf;
+            font-size: 2rem;
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: inline-flex;
+            gap: 12px;
+            align-items: center;
+            border: 2px dashed #c29a4a;
+        }
+        .slot-char {
+            background: #ffe0a3;
+            border-radius: 40px;
+            display: inline-block;
+            padding: 8px 18px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin: 0 3px;
+            cursor: pointer;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        button {
+            background: #ffaa33;
+            border: none;
+            font-size: 1rem;
+            padding: 10px 24px;
+            border-radius: 36px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .message {
+            text-align: center;
+            margin: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #c73600;
+        }
+        .flex-center { text-align: center; }
+        @media (max-width: 640px) {
+            .card { width: 70px; height: 85px; font-size: 1.3rem; }
+            .card.pinyin { font-size: 0.9rem; }
+            .char-card { width: 60px; height: 60px; font-size: 1.5rem; }
+            .radical-box { font-size: 1.2rem; min-width: 240px; }
+            .nav-buttons { order: 2; flex: 1; justify-content: center; }
+            .info-panel { order: 1; }
+            .right-control { order: 3; }
+            .center-start { order: 4; width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameApp">
+    <div class="game-header">
+        <div class="header-row">
+            <div class="info-panel">
+                <div class="info-item">📚 关数 <span id="levelNum">1</span></div>
+                <div class="info-item">⭐ 得分 <span id="scoreVal">0</span></div>
+                <div class="info-item">⏱️ 计时 <span id="timerVal">00:00:00</span></div>
+            </div>
+            <div class="nav-buttons">
+                <button class="nav-btn" data-level="1">第一关</button>
+                <button class="nav-btn" data-level="2">第二关</button>
+                <button class="nav-btn" data-level="3">第三关</button>
+            </div>
+            <div class="right-control">
+                <button class="pause-btn" id="pauseResumeBtn">⏸️ 暂停</button>
+            </div>
+        </div>
+        <div class="center-start">
+            <button class="start-btn" id="startGameBtn">▶ 开始游戏</button>
+            <button class="end-btn" id="endGameBtn">⏹️ 结束游戏</button>
+        </div>
+    </div>
+    <div id="levelContainer" class="level-view">✨ 点击「开始游戏」开始闯关，计时开始 ✨<br>可随时暂停/继续，自由切换关卡，点击结束游戏重置全部进度</div>
+</div>
+
+<script>
+    // ======================= 第一部分：全局数据与工具 =======================
+    // 第一关：全部汉字 (246字)
+    const fullWordList = [
+        "爱","八","爸","吧","白","百","班","半","包","杯","本","边","便","病","不","菜","茶","常","唱","超","车","吃","出","穿","床","打","大","蛋","到","道","得","的","弟","第","点","电","东","都","读","对","多","儿","二","饭","房","飞","非","分","服","高","哥","歌","个","给","工","公","狗","关","贵","国","果","还","孩","汉","好","号","喝","和","很","后","候","话","欢","回","会","火","机","鸡","几","家","间","见","件","叫","姐","今","九","觉","开","看","可","客","课","口","块","来","老","了","冷","里","两","亮","零","六","妈","吗","买","卖","忙","猫","么","没","妹","们","米","面","名","明","哪","那","奶","男","脑","呢","能","你","年","您","牛","女","朋","漂","苹","七","期","起","气","千","前","钱","请","去","热","人","认","日","三","商","上","少","谁","什","生","师","十","时","识","士","市","事","视","是","手","书","水","睡","说","司","四","岁","他","它","她","太","题","天","条","听","同","外","玩","晚","喂","文","问","我","五","午","西","息","习","喜","系","下","先","现","想","小","校","些","写","谢","新","星","兴","休","学","雪","样","要","也","一","衣","医","宜","以","椅","影","友","有","雨","语","元","院","月","再","在","早","怎","找","这","真","正","知","只","中","钟","住","桌","子","字","租","昨","作","坐","做"
+    ];
+    const pinyinMap = {
+        "爱":"ài","八":"bā","爸":"bà","吧":"ba","白":"bái","百":"bǎi","班":"bān","半":"bàn","包":"bāo","杯":"bēi","本":"běn","边":"biān","便":"biàn","病":"bìng","不":"bù","菜":"cài","茶":"chá","常":"cháng","唱":"chàng","超":"chāo","车":"chē","吃":"chī","出":"chū","穿":"chuān","床":"chuáng","打":"dǎ","大":"dà","蛋":"dàn","到":"dào","道":"dào","得":"de","的":"de","弟":"dì","第":"dì","点":"diǎn","电":"diàn","东":"dōng","都":"dōu","读":"dú","对":"duì","多":"duō","儿":"ér","二":"èr","饭":"fàn","房":"fáng","飞":"fēi","非":"fēi","分":"fēn","服":"fú","高":"gāo","哥":"gē","歌":"gē","个":"gè","给":"gěi","工":"gōng","公":"gōng","狗":"gǒu","关":"guān","贵":"guì","国":"guó","果":"guǒ","还":"hái","孩":"hái","汉":"hàn","好":"hǎo","号":"hào","喝":"hē","和":"hé","很":"hěn","后":"hòu","候":"hòu","话":"huà","欢":"huān","回":"huí","会":"huì","火":"huǒ","机":"jī","鸡":"jī","几":"jǐ","家":"jiā","间":"jiān","见":"jiàn","件":"jiàn","叫":"jiào","姐":"jiě","今":"jīn","九":"jiǔ","觉":"jué","开":"kāi","看":"kàn","可":"kě","客":"kè","课":"kè","口":"kǒu","块":"kuài","来":"lái","老":"lǎo","了":"le","冷":"lěng","里":"lǐ","两":"liǎng","亮":"liàng","零":"líng","六":"liù","妈":"mā","吗":"ma","买":"mǎi","卖":"mài","忙":"máng","猫":"māo","么":"me","没":"méi","妹":"mèi","们":"men","米":"mǐ","面":"miàn","名":"míng","明":"míng","哪":"nǎ","那":"nà","奶":"nǎi","男":"nán","脑":"nǎo","呢":"ne","能":"néng","你":"nǐ","年":"nián","您":"nín","牛":"niú","女":"nǚ","朋":"péng","漂":"piào","苹":"píng","七":"qī","期":"qī","起":"qǐ","气":"qì","千":"qiān","前":"qián","钱":"qián","请":"qǐng","去":"qù","热":"rè","人":"rén","认":"rèn","日":"rì","三":"sān","商":"shāng","上":"shàng","少":"shǎo","谁":"shéi","什":"shén","生":"shēng","师":"shī","十":"shí","时":"shí","识":"shí","士":"shì","市":"shì","事":"shì","视":"shì","是":"shì","手":"shǒu","书":"shū","水":"shuǐ","睡":"shuì","说":"shuō","司":"sī","四":"sì","岁":"suì","他":"tā","它":"tā","她":"tā","太":"tài","题":"tí","天":"tiān","条":"tiáo","听":"tīng","同":"tóng","外":"wài","玩":"wán","晚":"wǎn","喂":"wèi","文":"wén","问":"wèn","我":"wǒ","五":"wǔ","午":"wǔ","西":"xī","息":"xī","习":"xí","喜":"xǐ","系":"xì","下":"xià","先":"xiān","现":"xiàn","想":"xiǎng","小":"xiǎo","校":"xiào","些":"xiē","写":"xiě","谢":"xiè","新":"xīn","星":"xīng","兴":"xìng","休":"xiū","学":"xué","雪":"xuě","样":"yàng","要":"yào","也":"yě","一":"yī","衣":"yī","医":"yī","宜":"yí","以":"yǐ","椅":"yǐ","影":"yǐng","友":"yǒu","有":"yǒu","雨":"yǔ","语":"yǔ","元":"yuán","院":"yuàn","月":"yuè","再":"zài","在":"zài","早":"zǎo","怎":"zěn","找":"zhǎo","这":"zhè","真":"zhēn","正":"zhèng","知":"zhī","只":"zhǐ","中":"zhōng","钟":"zhōng","住":"zhù","桌":"zhuō","子":"zǐ","字":"zì","租":"zū","昨":"zuó","作":"zuò","坐":"zuò","做":"zuò"
+    };
+
+    // 第二关：部件拆解表（用户最终修正版：喜和先）
+    const splitMapRaw = {
+        "爱": "爫、冖、友", "爸": "父、巴", "吧": "口、巴", "百": "一、白", "包": "勹、巳", "杯": "木、不", "本": "木、一", "边": "辶、力", "便": "亻、更", "病": "疒、丙", "菜": "艹、采", "茶": "艹、人、木", "常": "小、冖、口、巾", "唱": "口、日、曰", "超": "走、召", "吃": "口、乞", "穿": "穴、牙", "床": "广、木", "打": "扌、丁", "蛋": "疋、虫", "到": "至、刂", "道": "辶、首", "得": "彳、㝵", "的": "白、勺", "第": "𥫗、弟", "点": "占、灬", "都": "者、阝", "对": "又、寸", "多": "夕、夕", "饭": "饣、𠂆、又", "房": "户、方", "分": "八、刀", "服": "月、卩、又", "哥": "可、可", "歌": "可、可、欠", "个": "人、丨", "给": "纟、合", "公": "八、厶", "狗": "犭、句", "关": "丷、一、大", "贵": "𠀐、贝", "国": "囗、玉", "还": "辶、不", "孩": "子、亥", "汉": "氵、又", "好": "女、子", "号": "口、丂", "喝": "口、曷", "和": "禾、口", "很": "彳、艮", "后": "𠂆、一、口", "候": "亻、丨、ユ、矢", "话": "讠、舌", "欢": "又、欠", "回": "囗、口", "会": "人、云", "机": "木、几", "家": "宀、豕", "间": "门、日", "件": "亻、牛", "叫": "口、丩", "姐": "女、且", "开": "一、廾", "看": "手、目", "可": "丁、口", "客": "宀、各", "课": "讠、果", "块": "土、夬", "老": "耂、匕", "冷": "冫、令", "亮": "亠、口、冖、几", "零": "雨、令", "妈": "女、马", "吗": "口、马", "买": "乛、头", "忙": "忄、亡", "猫": "犭、苗", "没": "氵、殳", "妹": "女、未", "们": "亻、门", "名": "夕、口", "明": "日、月", "奶": "女、乃", "男": "田、力", "呢": "口、尼", "你": "亻、尔", "您": "亻、尔、心", "朋": "月、月", "漂": "氵、票", "苹": "艹、平", "期": "其、月", "起": "走、己", "千": "丿、十", "前": "丷、月、刂", "钱": "钅、戋", "请": "讠、青", "去": "土、厶", "热": "执、灬", "认": "讠、人", "少": "小、丿", "谁": "讠、隹", "什": "亻、十", "时": "日、寸", "识": "讠、只", "市": "亠、巾", "视": "礻、见", "是": "日、一、龰", "睡": "目、垂", "说": "讠、丷、口", "岁": "山、夕", "他": "亻、也", "它": "宀、匕", "她": "女、也", "太": "大、丶", "题": "是、页", "天": "一、大", "条": "夂、木", "听": "口、斤", "同": "冂、一、口", "外": "夕、卜", "玩": "王、元", "晚": "日、免", "喂": "口、畏", "问": "门、口", "午": "丿、十", "息": "自、心", "喜": "十、豆、口",   // 用户修正
+        "系": "丿、糸", "先": "⺧、儿",   // 用户修正
+        "现": "王、见", "想": "木、目、心", "校": "木、交", "些": "止、匕、二", "写": "冖、与", "谢": "讠、身、寸", "新": "亲、斤", "星": "曰、生", "休": "亻、木", "雪": "雨、彐", "样": "木、羊", "医": "匚、矢", "宜": "宀、且", "椅": "木、大、可", "影": "日、京、彡", "友": "𠂇、又", "有": "𠂇、月", "语": "讠、五、口", "元": "一、兀", "院": "阝、宀、一、兀", "再": "一、冉", "在": "𠂇、丨、土", "早": "日、十", "怎": "乍、心", "找": "扌、戈", "这": "辶、文", "正": "一、止", "知": "矢、口", "只": "口、八", "住": "亻、主", "桌": "⺊、日、木", "字": "宀、子", "租": "禾、且", "昨": "日、乍", "作": "亻、乍", "坐": "人、人、土", "做": "亻、古、夂"
+    };
+    const soloChars = new Set([
+        "八","白","不","车","大","电","儿","二","飞","非","工","火","几","见","九","口","了","六","米","牛","女","七","气","人","日","三","上","十","士","手","水","四","文","五","西","习","小","也","一","衣","雨","月","子","么","百","千","万","正","止","中","半","本","东","乐","年","平","少","生","头","长","门","开","关","自","早","虫","母","每","民","末","击","业","旧","且","丘","丙","两","丽","串","临","乘","凡","凤","凭","凶","凹","凸","册","冒","冑","冠","冰","冲","决","况","冷","净","冬","冯","冶","凄","准","凑","原","厚","咸","威","戚","戉","戊","戌","成","羲","义","之","乎","者","焉","哉","欤","兮","云","亐","于","亏","无","既","即","暨","弟","米"
+    ]);
+    const allSplittableChars = [];
+    for (let ch in splitMapRaw) {
+        if (!soloChars.has(ch) && ch !== "么" && ch !== "以" && splitMapRaw.hasOwnProperty(ch)) {
+            allSplittableChars.push(ch);
+        }
+    }
+
+    // 第三关：全部词语（将“没(有)”替换为“没有”）
+    const rawWords = [
+        "爸爸","白天","包子","杯子","不客气","不要","超市","出租车","打电话","大家","大学","大学生","电话","电脑","电视","电影","电影院","弟弟","东西","对不起","多少","读书","儿子","饭店","房间","非常","飞机","分钟","高兴","哥哥","公司","工作","孩子","汉语","汉字","好吃","好看","好听","好玩儿","饺子","家人","鸡蛋","姐姐","今年","今天","九","觉得","开车","看病","看见","可以","老师","妈妈","没关系","妹妹","没事","没有","面包","面条儿","米饭","明年","明天","名字","那边","那个","哪个","那里","哪里","男朋友","那儿","哪儿","那些","哪些","你好","你们","牛奶","女儿","女朋友","女士","朋友","便宜","漂亮","苹果","起床","请","请问","去年","认识","上班","商店","上课","上午","上学","生病","什么","时候","时间","手机","书店","水果","睡觉","说话","他们","它们","她们","天气","听见","同学","外边","晚饭","晚上","问题","我","我们","午饭","下雨","下班","下课","先生","现在","小朋友","小时","小学","小学生","下午","谢谢","喜欢","星期","星期日","星期天","休息","学生","学习","学校","一半","一点儿","衣服","医生","一下","一些","医院","椅子","有的","有些","有(一)点儿","再见","早饭","早上","怎么","怎么样","这边","这个","这里","正在","这儿","这些","知道","中国","中文","中午","中学","中学生","桌子","做","做饭","昨天"
+    ];
+    const allWordList = [...rawWords];
+
+    // 全局进度状态（独立保存）
+    let level1RemainingChars = [...fullWordList];
+    let level2RemainingSplitChars = [...allSplittableChars];
+    let level3RemainingWords = [...allWordList];
+
+    // 音效 & 语音
+    function playDing() {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.value = 880; gain.gain.value = 0.25;
+            osc.type = "sine";
+            osc.start();
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
+            osc.stop(audioCtx.currentTime + 0.45);
+            audioCtx.resume();
+        } catch(e) {}
+    }
+    function speakWord(word) {
+        if (!window.speechSynthesis) return;
+        const utterance = new SpeechSynthesisUtterance(word);
+        utterance.lang = 'zh-CN';
+        utterance.rate = 0.9;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+    }
+
+    // 计时器相关 (格式 HH:MM:SS)
+    let timerSecondsTotal = 0;
+    let timerInterval = null;
+    let isTiming = false;           // 计时器是否在走
+    let gameActive = false;         // 是否已点击开始游戏（允许交互且计时未结束）
+    let currentLevel = 1;
+
+    function formatTime(sec) {
+        let hours = Math.floor(sec / 3600);
+        let minutes = Math.floor((sec % 3600) / 60);
+        let seconds = sec % 60;
+        return `${hours.toString().padStart(2,'0')}:${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+    }
+    function updateTimerDisplay() {
+        document.getElementById('timerVal').innerText = formatTime(timerSecondsTotal);
+    }
+    function startTimer() {
+        if(timerInterval) clearInterval(timerInterval);
+        if(!gameActive) return;
+        isTiming = true;
+        timerInterval = setInterval(() => {
+            if(isTiming && gameActive) {
+                timerSecondsTotal++;
+                updateTimerDisplay();
+            }
+        }, 1000);
+    }
+    function stopTimer() {
+        if(timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+        isTiming = false;
+    }
+    function pauseTimer() {
+        if(!gameActive) return;
+        if(isTiming) {
+            isTiming = false;
+            document.getElementById('pauseResumeBtn').innerHTML = '▶️ 继续';
+        }
+    }
+    function resumeTimer() {
+        if(!gameActive) return;
+        if(!isTiming && timerInterval === null) {
+            startTimer();
+        } else if(!isTiming && timerInterval) {
+            isTiming = true;
+        }
+        document.getElementById('pauseResumeBtn').innerHTML = '⏸️ 暂停';
+    }
+    function resetTimer() {
+        stopTimer();
+        timerSecondsTotal = 0;
+        updateTimerDisplay();
+        if(gameActive) startTimer();
+    }
+
+    let totalScore = 0;
+    function addScore(points) {
+        totalScore += points;
+        document.getElementById('scoreVal').innerText = totalScore;
+    }
+    function resetScore() {
+        totalScore = 0;
+        document.getElementById('scoreVal').innerText = "0";
+    }
+
+    // 各关卡动态数据（当前轮次）
+    let level1Cards = [], level1SelectedCard = null;
+    let level2QuestionList = [], level2Idx = 0, level2ErrorCount = 0;
+    let level3TargetWords = [], level3RemainingChars = [], level3CurrentSlot = [], level3TimeoutId = null;
+
+    const levelNumSpan = document.getElementById('levelNum');
+    const startBtn = document.getElementById('startGameBtn');
+    const endBtn = document.getElementById('endGameBtn');
+    const pauseResumeBtn = document.getElementById('pauseResumeBtn');
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const levelContainer = document.getElementById('levelContainer');
+
+    function resetLevel3Timeout() {
+        if(level3TimeoutId) clearTimeout(level3TimeoutId);
+        if(!gameActive || currentLevel !== 3) return;
+        level3TimeoutId = setTimeout(() => {
+            if(!gameActive || currentLevel !== 3) return;
+            const incomplete = level3TargetWords.filter(t => !t.completed);
+            if(incomplete.length > 0) {
+                const randomWord = incomplete[Math.floor(Math.random() * incomplete.length)].word;
+                const msgDiv = document.getElementById('level3Msg');
+                if(msgDiv) {
+                    msgDiv.innerText = `💡 超过10秒未操作！试试组成词语：“${randomWord}”`;
+                    setTimeout(() => { if(msgDiv) msgDiv.innerText = ''; }, 4000);
+                }
+            }
+            resetLevel3Timeout();
+        }, 10000);
+    }
+
+    // ======================= 第一关 =======================
+    function buildLevel1Round() {
+        if (level1RemainingChars.length === 0) {
+            alert("🎉 恭喜！您已成功配对全部汉字！第一关完美达成！🎉");
+            return;
+        }
+        let take = Math.min(10, level1RemainingChars.length);
+        let shuffled = [...level1RemainingChars];
+        for(let i=shuffled.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+        let roundChars = shuffled.slice(0, take);
+        let items = [];
+        roundChars.forEach(ch => {
+            items.push({type:'char', value:ch, pairKey:ch});
+            items.push({type:'pinyin', value:pinyinMap[ch]||ch, pairKey:ch});
+        });
+        for(let i=items.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [items[i], items[j]] = [items[j], items[i]]; }
+        level1Cards = items.map((item,idx)=>({...item, id:idx, eliminated:false}));
+        level1SelectedCard = null;
+        renderLevel1();
+    }
+    function renderLevel1() {
+        let remainCount = level1RemainingChars.length;
+        let progressHtml = `<div class="progress-tip">✨ 汉字消消乐 | 剩余汉字: ${remainCount} / ${fullWordList.length} ✨</div>`;
+        let cardsHtml = `<div class="cards-grid">`;
+        level1Cards.forEach(card => {
+            let disp = card.type === 'char' ? card.value : card.value;
+            let cls = `card ${card.type} ${card.eliminated ? 'eliminated' : ''} ${level1SelectedCard && level1SelectedCard.id === card.id ? 'selected' : ''}`;
+            cardsHtml += `<div class="${cls}" data-id="${card.id}">${disp}</div>`;
+        });
+        cardsHtml += `</div>`;
+        levelContainer.innerHTML = progressHtml + cardsHtml;
+
+        document.querySelectorAll('.card').forEach(el => {
+            el.addEventListener('click', (e) => {
+                if(!gameActive || currentLevel !== 1) return;
+                let id = parseInt(el.dataset.id);
+                let card = level1Cards.find(c=>c.id===id);
+                if(!card || card.eliminated) return;
+                if(level1SelectedCard === null){
+                    level1SelectedCard = card;
+                    renderLevel1();
+                    return;
+                }
+                let first = level1SelectedCard, second = card;
+                if(first.pairKey === second.pairKey && first.type !== second.type){
+                    playDing();
+                    first.eliminated = true; second.eliminated = true;
+                    addScore(10);
+                    const learnedChar = first.type === 'char' ? first.value : second.value;
+                    let idx = level1RemainingChars.indexOf(learnedChar);
+                    if(idx !== -1) level1RemainingChars.splice(idx,1);
+                    level1SelectedCard = null;
+                    if(level1Cards.every(c=>c.eliminated)){
+                        buildLevel1Round();
+                    } else {
+                        renderLevel1();
+                    }
+                } else {
+                    let el1 = document.querySelector(`.card[data-id='${first.id}']`);
+                    let el2 = document.querySelector(`.card[data-id='${second.id}']`);
+                    if(el1) el1.classList.add('shake');
+                    if(el2) el2.classList.add('shake');
+                    setTimeout(()=>{
+                        if(el1) el1.classList.remove('shake');
+                        if(el2) el2.classList.remove('shake');
+                        level1SelectedCard = null;
+                        renderLevel1();
+                    }, 350);
+                }
+            });
+        });
+    }
+
+    // ======================= 第二关 =======================
+    function buildLevel2Round() {
+        if (level2RemainingSplitChars.length === 0) {
+            alert("🎉 恭喜！您已正确拼出全部可拆解汉字！第二关完美达成！🎉");
+            return;
+        }
+        let take = Math.min(10, level2RemainingSplitChars.length);
+        let shuffled = [...level2RemainingSplitChars];
+        for(let i=shuffled.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+        let roundChars = shuffled.slice(0, take);
+        level2QuestionList = roundChars.map(ch => ({ char: ch, parts: splitMapRaw[ch].replace(/、/g, " + ") + " = ?" }));
+        level2Idx = 0;
+        level2ErrorCount = 0;
+        renderLevel2();
+    }
+    function renderLevel2() {
+        if(level2Idx >= level2QuestionList.length) {
+            buildLevel2Round();
+            return;
+        }
+        let remainCnt = level2RemainingSplitChars.length;
+        let q = level2QuestionList[level2Idx];
+        let html = `<div class="flex-center"><div class="progress-tip">📖 拼字游戏 | 剩余: ${remainCnt} / ${allSplittableChars.length}<span style="margin-left:12px;">第${level2Idx+1}/${level2QuestionList.length}</span></div>
+        <div class="split-area"><div class="radical-box">🔍 ${q.parts}</div>
+        <div class="input-area"><input type="text" id="answerInput" placeholder="输入汉字" autocomplete="off">
+        <button class="check-btn" id="submitAnswerBtn">✓ 验证</button></div></div>
+        <div class="message" id="level2Msg"></div></div>`;
+        levelContainer.innerHTML = html;
+        let input = document.getElementById('answerInput'), btn = document.getElementById('submitAnswerBtn'), msgDiv = document.getElementById('level2Msg');
+        btn.onclick = () => {
+            if(!gameActive || currentLevel !== 2) return;
+            let val = input.value.trim();
+            if(val === q.char){
+                playDing();
+                addScore(10);
+                let idx = level2RemainingSplitChars.indexOf(q.char);
+                if(idx !== -1) level2RemainingSplitChars.splice(idx,1);
+                level2Idx++;
+                level2ErrorCount = 0;
+                renderLevel2();
+            } else {
+                level2ErrorCount++;
+                msgDiv.innerText = `❌ 不正确！ (错误: ${level2ErrorCount}/5)`;
+                input.value = '';
+                input.focus();
+                if(level2ErrorCount >= 5){
+                    msgDiv.innerText = `⚠️ 提示：正确答案是 “${q.char}” ，继续努力！`;
+                    setTimeout(()=>{ if(msgDiv) msgDiv.innerText = ''; }, 2000);
+                }
+            }
+        };
+        input.focus();
+    }
+
+    // ======================= 第三关 =======================
+    function buildLevel3Round() {
+        if (level3RemainingWords.length === 0) {
+            if(level3TimeoutId) clearTimeout(level3TimeoutId);
+            alert("🎉 完美通关！您已经成功组出全部词语！第三关达成！🎉");
+            return;
+        }
+        let take = Math.min(10, level3RemainingWords.length);
+        let shuffled = [...level3RemainingWords];
+        for(let i=shuffled.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+        let selectedWords = shuffled.slice(0, take);
+        level3TargetWords = selectedWords.map(word => ({ word: word, chars: word.split(''), completed: false }));
+        let allChars = [];
+        level3TargetWords.forEach(t => { t.chars.forEach(ch => allChars.push(ch)); });
+        for(let i=allChars.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [allChars[i], allChars[j]] = [allChars[j], allChars[i]]; }
+        level3RemainingChars = allChars;
+        level3CurrentSlot = [];
+        if(level3TimeoutId) clearTimeout(level3TimeoutId);
+        if(gameActive && currentLevel === 3) resetLevel3Timeout();
+        renderLevel3();
+    }
+    function renderLevel3() {
+        let allCompleted = level3TargetWords.every(t => t.completed);
+        if (allCompleted && level3RemainingChars.length === 0) {
+            for(let t of level3TargetWords) {
+                let idx = level3RemainingWords.indexOf(t.word);
+                if(idx !== -1) level3RemainingWords.splice(idx,1);
+            }
+            buildLevel3Round();
+            return;
+        }
+        let remainWordsCnt = level3RemainingWords.length;
+        let progressHtml = `<div class="progress-tip">📝 组词游戏 | 剩余词语: ${remainWordsCnt} / ${allWordList.length}</div>`;
+        let bankHtml = `<div class="word-bank">${level3RemainingChars.map((ch, idx) => `<div class="char-card" data-char="${ch}" data-idx="${idx}">${ch}</div>`).join('')}</div>`;
+        let slotHtml = `<div class="build-area"><div class="slot-word">${level3CurrentSlot.length ? level3CurrentSlot.map((s,idx)=>`<span class="slot-char" data-index="${idx}">${s}</span>`).join('') : '⬅️ 点击上方汉字添加到此处组成词语'}</div></div>`;
+        let actions = `<div class="action-buttons"><button id="checkWordBtn">✅ 检查词语</button><button id="clearSlotBtn">🗑️ 清空</button></div><div id="level3Msg" class="message"></div>`;
+        levelContainer.innerHTML = progressHtml + bankHtml + slotHtml + actions;
+
+        document.querySelectorAll('.char-card').forEach(el => {
+            el.addEventListener('click', () => {
+                if(!gameActive || currentLevel !== 3) return;
+                let ch = el.dataset.char;
+                if(level3CurrentSlot.length >= 6) {
+                    document.getElementById('level3Msg').innerText = '一次最多组合6个汉字';
+                    return;
+                }
+                let idx = parseInt(el.dataset.idx);
+                if(level3RemainingChars[idx] === ch) {
+                    level3RemainingChars.splice(idx, 1);
+                    level3CurrentSlot.push(ch);
+                    resetLevel3Timeout();
+                    renderLevel3();
+                }
+            });
+        });
+        document.querySelectorAll('.slot-char').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                let idx = parseInt(el.dataset.index);
+                if(!isNaN(idx)) {
+                    let removed = level3CurrentSlot[idx];
+                    level3CurrentSlot.splice(idx, 1);
+                    level3RemainingChars.push(removed);
+                    resetLevel3Timeout();
+                    renderLevel3();
+                }
+            });
+        });
+        let checkBtn = document.getElementById('checkWordBtn');
+        if(checkBtn) {
+            checkBtn.addEventListener('click', () => {
+                if(!gameActive || currentLevel !== 3) return;
+                let word = level3CurrentSlot.join('');
+                let target = level3TargetWords.find(t => t.word === word && !t.completed);
+                if(target) {
+                    playDing();
+                    speakWord(word);
+                    target.completed = true;
+                    addScore(20);
+                    level3CurrentSlot = [];
+                    resetLevel3Timeout();
+                    renderLevel3();
+                } else {
+                    document.getElementById('level3Msg').innerText = `“${word}” 不是当前目标词，请重新组合！`;
+                    setTimeout(() => {
+                        let msgDiv = document.getElementById('level3Msg');
+                        if(msgDiv) msgDiv.innerText = '';
+                    }, 1500);
+                    resetLevel3Timeout();
+                }
+            });
+        }
+        let clearBtn = document.getElementById('clearSlotBtn');
+        if(clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                level3RemainingChars.push(...level3CurrentSlot);
+                level3CurrentSlot = [];
+                resetLevel3Timeout();
+                renderLevel3();
+            });
+        }
+    }
+
+    // 切换关卡 (只改变视图，不影响计时器运行状态)
+    function switchToLevel(level) {
+        if(!gameActive) return;  // 未开始游戏时不能切换关卡
+        if(currentLevel === level) return;
+        if(currentLevel === 3 && level3TimeoutId) clearTimeout(level3TimeoutId);
+        currentLevel = level;
+        document.getElementById('levelNum').innerText = level;
+        if(level === 1) {
+            if(level1Cards.length === 0 || level1RemainingChars.length === 0) buildLevel1Round();
+            else renderLevel1();
+        } else if(level === 2) {
+            if(level2QuestionList.length === 0 || level2Idx >= level2QuestionList.length) buildLevel2Round();
+            else renderLevel2();
+        } else if(level === 3) {
+            if(level3TargetWords.length === 0) buildLevel3Round();
+            else {
+                if(level3TimeoutId) clearTimeout(level3TimeoutId);
+                resetLevel3Timeout();
+                renderLevel3();
+            }
+        }
+        navBtns.forEach(btn => {
+            if(parseInt(btn.dataset.level) === level) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+    }
+
+    // 开始游戏（只能点击一次）
+    function startGame() {
+        if(gameActive) return;  // 已经开始时不再重复初始化
+        stopTimer();
+        // 重置所有进度
+        level1RemainingChars = [...fullWordList];
+        level2RemainingSplitChars = [...allSplittableChars];
+        level3RemainingWords = [...allWordList];
+        totalScore = 0;
+        timerSecondsTotal = 0;
+        updateTimerDisplay();
+        document.getElementById('scoreVal').innerText = "0";
+        gameActive = true;
+        currentLevel = 1;
+        document.getElementById('levelNum').innerText = "1";
+        // 重置各关卡轮次数据
+        level1Cards = []; level1SelectedCard = null;
+        level2QuestionList = []; level2Idx = 0; level2ErrorCount = 0;
+        level3TargetWords = []; level3RemainingChars = []; level3CurrentSlot = [];
+        if(level3TimeoutId) clearTimeout(level3TimeoutId);
+        startTimer();
+        buildLevel1Round();
+        navBtns.forEach(btn => {
+            if(parseInt(btn.dataset.level) === 1) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+        pauseResumeBtn.innerHTML = '⏸️ 暂停';
+        startBtn.classList.add('disabled');
+    }
+
+    // 结束游戏：恢复初始状态，重置所有进度，停止计时，启用开始按钮
+    function endGame() {
+        gameActive = false;
+        stopTimer();
+        timerSecondsTotal = 0;
+        updateTimerDisplay();
+        totalScore = 0;
+        document.getElementById('scoreVal').innerText = "0";
+        // 重置全局进度数组
+        level1RemainingChars = [...fullWordList];
+        level2RemainingSplitChars = [...allSplittableChars];
+        level3RemainingWords = [...allWordList];
+        level1Cards = []; level1SelectedCard = null;
+        level2QuestionList = []; level2Idx = 0; level2ErrorCount = 0;
+        level3TargetWords = []; level3RemainingChars = []; level3CurrentSlot = [];
+        if(level3TimeoutId) clearTimeout(level3TimeoutId);
+        currentLevel = 1;
+        document.getElementById('levelNum').innerText = "1";
+        levelContainer.innerHTML = '✨ 游戏已结束，点击「开始游戏」重新开始✨<br>可自由切换关卡，计时将从零开始。';
+        startBtn.classList.remove('disabled');
+        pauseResumeBtn.innerHTML = '⏸️ 暂停';
+        navBtns.forEach(btn => btn.classList.remove('active'));
+    }
+
+    // 暂停/继续逻辑
+    pauseResumeBtn.addEventListener('click', () => {
+        if(!gameActive) return;
+        if(isTiming) {
+            pauseTimer();
+        } else {
+            resumeTimer();
+        }
+    });
+
+    startBtn.addEventListener('click', startGame);
+    endBtn.addEventListener('click', endGame);
+    navBtns.forEach(btn => {
+        btn.addEventListener('click', () => switchToLevel(parseInt(btn.dataset.level)));
+    });
+
+    // 初始展示
+    updateTimerDisplay();
+    levelContainer.innerHTML = '<div class="flex-center" style="padding:60px;">✨ 点击「开始游戏」开始闯关，计时开始 ✨<br>可随时暂停/继续，自由切换关卡，点击结束游戏重置全部进度</div>';
+</script>
+</body>
+</html>
